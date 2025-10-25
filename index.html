@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Athlete IAT – Randomized & Timed</title>
+<script src="https://unpkg.com/jspsych@7.3.3"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@1.1.1"></script>
+<script src="https://unpkg.com/@jspsych/plugin-survey-text@1.1.1"></script>
+<script src="https://unpkg.com/@jspsych/plugin-image-keyboard-response@1.1.1"></script>
+<link href="https://unpkg.com/jspsych@7.3.3/css/jspsych.css" rel="stylesheet" />
+<style>
+body {background-color:#101820;color:white;font-family:Arial;text-align:center;padding-top:50px;}
+img {max-height:150px;display:block;margin:20px auto;}
+</style>
+</head>
+<body>
+<script>
+// 1️⃣ Google Sheets Web App URL
+const SHEET_URL = "https://script.google.com/macros/s/AKfycbzAcBWpcLnlLmmWO6M6LkQ_BX8HUlgZ1JkwyAMUtNfyseTz2Pa5kmSkaaBTL0CLvPNg_g/exec";
+
+// 2️⃣ Initialize jsPsych
+const jsPsych = initJsPsych({
+    on_finish: function() {
+        const allData = jsPsych.data.get().values();
+        fetch(SHEET_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify(allData)
+        });
+        jsPsych.data.displayData();
+    }
+});
+
+// 3️⃣ Timeline
+const timeline = [];
+
+// 4️⃣ Consent
+timeline.push({
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: "<h2>Consent Form</h2><p>Press any key to continue.</p>"
+});
+
+// 5️⃣ Participant ID
+timeline.push({
+    type: jsPsychSurveyText,
+    questions: [{prompt: "Enter your initials or unique ID:", name: "participantID"}]
+});
+
+// 6️⃣ Instructions for text trials
+timeline.push({
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `
+        <h2>Instructions</h2>
+        <p>Press <strong>E</strong> for positive actions and <strong>I</strong> for negative actions.</p>
+        <p>Press any key to begin.</p>
+    `
+});
+
+// 7️⃣ Define text trials
+let goodActions = ["Charity","Volunteer","Donation"];
+let badActions = ["Theft","Felony","Lying"];
+let textTrials = [];
+
+// Combine and randomize
+goodActions.forEach(act => textTrials.push({stimulus:act, category:'positive'}));
+badActions.forEach(act => textTrials.push({stimulus:act, category:'negative'}));
+textTrials = jsPsych.randomization.shuffle(textTrials);
+
+// 8️⃣ Add text trials with timer & trial count
+textTrials.forEach((trial, index) => {
+    timeline.push({
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: `<h3>${trial.stimulus}</h3><p>Press E for positive, I for negative</p><p>Trial ${index+1} of ${textTrials.length}</p>`,
+        choices: ['e','i'],
+        trial_duration: 3000, // max 3s
+        data:{stimulus:trial.stimulus,type:'text',category:trial.category}
+    });
+});
+
+// 9️⃣ Instructions for image block
+timeline.push({
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `
+        <h2>Instructions</h2>
+        <p>Press <strong>E</strong> for positive brands and <strong>I</strong> for negative endorsements.</p>
+        <p>Press any key to begin.</p>
+    `
+});
+
+// 10️⃣ Define image trials
+let images = ["nike_logo.png","underarmour_logo.png"];
+let negativeEndorsement = ["Rejected","No Deal"];
+let imageTrials = [];
+
+// Add images
+images.forEach(img => imageTrials.push({stimulus:img, type:'image'}));
+negativeEndorsement.forEach(txt => imageTrials.push({stimulus:txt, type:'text', category:'negative'}));
+
+// Randomize image trials
+imageTrials = jsPsych.randomization.shuffle(imageTrials);
+
+// Preload images
+jsPsych.pluginAPI.preloadImages(images);
+
+// 11️⃣ Add image trials with trial count & timer
+imageTrials.forEach((trial, index) => {
+    if(trial.type === 'image'){
+        timeline.push({
+            type: jsPsychImageKeyboardResponse,
+            stimulus: trial.stimulus,
+            choices: ['e','i'],
+            prompt: `<p>Press E for positive, I for negative</p><p>Trial ${index+1} of ${imageTrials.length}</p>`,
+            trial_duration: 3000,
+            data:{stimulus:trial.stimulus,type:'image'}
+        });
+    } else {
+        timeline.push({
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: `<h3>${trial.stimulus}</h3><p>Press E for positive, I for negative</p><p>Trial ${index+1} of ${imageTrials.length}</p>`,
+            choices: ['e','i'],
+            trial_duration: 3000,
+            data:{stimulus:trial.stimulus,type:'text',category:trial.category}
+        });
+    }
+});
+
+// 12️⃣ Debrief
+timeline.push({
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: "<h2>Debrief</h2><p>Thank you for participating!</p>"
+});
+
+// 13️⃣ Run experiment
+jsPsych.run(timeline);
+</script>
+</body>
+</html>
+
+
+
+
+
+
